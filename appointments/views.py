@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 from django.urls import reverse_lazy
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 
 from .models import Appointment
 from .forms import AppointmentFilterForm, AppointmentForm, DocumentForm
@@ -21,6 +22,13 @@ class AppointmentListView(LoginRequiredMixin, DataMixin, ListView):
     def get_queryset(self):
         queryset = Appointment.objects.active().select_related('patient', 'specialist')
         
+        if not self.request.user.is_staff:
+            patient = getattr(self.request.user, 'patient', None)
+            if patient:
+                queryset = queryset.filter(patient=patient)
+            else:
+                queryset = queryset.none()
+
         form = AppointmentFilterForm(self.request.GET or None)
         if form.is_bound and form.is_valid():
             if form.cleaned_data.get('date'):
@@ -35,12 +43,23 @@ class AppointmentListView(LoginRequiredMixin, DataMixin, ListView):
         context['form'] = AppointmentFilterForm(self.request.GET or None)
         return context
 
+
 class AppointmentDetailView(LoginRequiredMixin, DataMixin, DetailView):
     model = Appointment
     template_name = 'appointments/appointment_detail.html'
     context_object_name = 'appointment'
     pk_url_kwarg = 'appointment_id'
     title = 'Карточка приема'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_staff:
+            patient = getattr(self.request.user, 'patient', None)
+            if patient:
+                return queryset.filter(patient=patient)
+            return queryset.none()
+        return queryset
+
 
 class AppointmentCreateView(LoginRequiredMixin, DataMixin, CreateView):
     model = Appointment
@@ -49,7 +68,25 @@ class AppointmentCreateView(LoginRequiredMixin, DataMixin, CreateView):
     success_url = reverse_lazy('appointments:list')
     title = 'Создание приема'
 
+    def get_initial(self):
+        initial = super().get_initial()
+        if not self.request.user.is_staff:
+            patient = getattr(self.request.user, 'patient', None)
+            if patient:
+                initial['patient'] = patient
+        return initial
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
+        if not self.request.user.is_staff:
+            patient = getattr(self.request.user, 'patient', None)
+            if patient:
+                form.instance.patient = patient
+
         specialist = form.cleaned_data['specialist']
         date = form.cleaned_data['appointment_date']
         time = form.cleaned_data['appointment_time']
@@ -72,6 +109,20 @@ class AppointmentUpdateView(LoginRequiredMixin, DataMixin, UpdateView):
     pk_url_kwarg = 'appointment_id'
     title = 'Редактирование приема'
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_staff:
+            patient = getattr(self.request.user, 'patient', None)
+            if patient:
+                return queryset.filter(patient=patient)
+            return queryset.none()
+        return queryset
+
     def form_valid(self, form):
         specialist = form.cleaned_data['specialist']
         date = form.cleaned_data['appointment_date']
@@ -87,18 +138,31 @@ class AppointmentUpdateView(LoginRequiredMixin, DataMixin, UpdateView):
             
         return super().form_valid(form)
 
+
 @login_required
 @require_POST
 def appointment_cancel(request, appointment_id):
     appointment = get_object_or_404(Appointment, id=appointment_id)
+
+    if not request.user.is_staff:
+        patient = getattr(request.user, 'patient', None)
+        if not patient or appointment.patient != patient:
+            raise PermissionDenied("Вы не можете отменить чужой прием.")
+
     appointment.status = Appointment.Status.CANCELLED
     appointment.save()
     return redirect('appointments:list')
 
+
 @login_required
 def document_upload(request, appointment_id):
     appointment = get_object_or_404(Appointment, id=appointment_id)
-    
+
+    if not request.user.is_staff:
+        patient = getattr(request.user, 'patient', None)
+        if not patient or appointment.patient != patient:
+            raise PermissionDenied("Вы не можете загружать документы к чужому приему.")
+
     if request.method == 'POST':
         form = DocumentForm(request.POST, request.FILES)
         if form.is_valid():
@@ -111,8 +175,12 @@ def document_upload(request, appointment_id):
         
     return render(request, 'appointments/document_form.html', {'form': form, 'appointment': appointment})
 
+
 @login_required
 def statistics(request):
+    if not request.user.is_staff:
+        raise PermissionDenied("Доступ к статистике разрешен только администраторам.")
+
     total_stats = Appointment.objects.aggregate(
         total=Count('id'),
         scheduled=Count('id', filter=Q(status=Appointment.Status.SCHEDULED)),

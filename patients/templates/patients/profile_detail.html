@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Мой профиль — Медзаписи{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3>Мой профиль</h3>
+                <a href="{% url 'patients:profile_edit' %}" class="btn btn-primary btn-sm">Редактировать профиль</a>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 text-center">
+                        <!-- Вывод аватара -->
+                        {% if profile.avatar %}
+                            <img src="{{ profile.avatar.url }}" alt="Аватар" class="img-fluid rounded-circle mb-3" style="max-width: 150px;">
+                        {% else %}
+                            <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 150px; height: 150px; font-size: 50px;">
+                                {{ profile.user.username|first|upper }}
+                            </div>
+                        {% endif %}
+                        <h4>{{ profile.user.username }}</h4>
+                        <p class="text-muted">{{ profile.user.email }}</p>
+                    </div>
+                    <div class="col-md-8">
+                        <p><strong>Телефон:</strong> {{ profile.phone|default:"Не указан" }}</p>
+                        <p><strong>О себе:</strong></p>
+                        <p class="border p-2 rounded bg-light">{{ profile.bio|default:"Информация не заполнена" }}</p>
+                        
+                        {% if profile.user.is_staff %}
+                            <span class="badge bg-danger">Администратор</span>
+                        {% else %}
+                            <span class="badge bg-info">Пациент</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <a href="{% url 'homepage:index' %}" class="btn btn-outline-secondary mt-3">← На главную</a>
+    </div>
+</div>
+{% endblock %}

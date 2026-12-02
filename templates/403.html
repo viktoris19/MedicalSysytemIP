@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Доступ запрещен — Медзаписи{% endblock %}
+
+{% block content %}
+<div class="text-center mt-5">
+    <h1 class="display-1 text-danger">403</h1>
+    <h2>Доступ запрещен</h2>
+    <p>У вас нет прав для просмотра этой страницы.</p>
+    <a href="{% url 'homepage:index' %}" class="btn btn-primary mt-3">Вернуться на главную</a>
+</div>
+{% endblock %}

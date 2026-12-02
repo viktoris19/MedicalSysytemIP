@@ -1,7 +1,9 @@
 from django import forms
 from django.utils import timezone
 from .models import Appointment, Document
+from patients.models import Patient
 from specialists.models import Specialist
+
 
 class AppointmentFilterForm(forms.Form):
     date = forms.DateField(
@@ -16,6 +18,7 @@ class AppointmentFilterForm(forms.Form):
         empty_label="Все врачи",
         widget=forms.Select(attrs={'class': 'form-select'})
     )
+
 
 class AppointmentForm(forms.ModelForm):
     class Meta:
@@ -37,6 +40,16 @@ class AppointmentForm(forms.ModelForm):
             'patient': forms.Select(attrs={'class': 'form-select'}),
             'specialist': forms.Select(attrs={'class': 'form-select'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        self.user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        
+        if self.user and not self.user.is_staff:
+            patient = getattr(self.user, 'patient', None)
+            if patient:
+                self.fields['patient'].queryset = Patient.objects.filter(id=patient.id)
+                self.fields['patient'].widget = forms.HiddenInput()
 
     def clean_appointment_date(self):
         date = self.cleaned_data['appointment_date']

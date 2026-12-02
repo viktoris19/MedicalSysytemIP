@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure--0e_q&-*et^a8(a8iyp^k4-ksx6jy-khnz%-lkpx1(=i+s027&
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 
 
 # Application definition
@@ -139,3 +139,8 @@ LOGOUT_REDIRECT_URL = 'homepage:index'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'
+
+LOGIN_URL = 'login'

@@ -8,7 +8,11 @@
     <!-- Блок авторизации -->
     <div class="ms-4 border-start ps-3">
         {% if user.is_authenticated %}
-            <span class="text-muted me-2">Привет, <strong>{{ user.username }}</strong>!</span>
+            <!-- Ссылка на профиль -->
+            <a href="{% url 'patients:profile' %}" class="text-decoration-none me-2" title="Мой профиль">
+                <span class="text-muted">Привет, <strong>{{ user.username }}</strong>!</span>
+            </a>
+            
             <form action="{% url 'logout' %}" method="post" class="d-inline">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-outline-danger btn-sm">Выйти</button>

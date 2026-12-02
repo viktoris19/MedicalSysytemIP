@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Страница не найдена — Медзаписи{% endblock %}
+
+{% block content %}
+<div class="text-center mt-5">
+    <h1 class="display-1 text-warning">404</h1>
+    <h2>Страница не найдена</h2>
+    <p>Запрашиваемая страница не существует или была удалена.</p>
+    <a href="{% url 'homepage:index' %}" class="btn btn-primary mt-3">Вернуться на главную</a>
+</div>
+{% endblock %}

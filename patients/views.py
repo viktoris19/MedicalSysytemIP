@@ -1,17 +1,18 @@
-from django.views.generic import ListView, DetailView
+from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.db.models import Q
 from django.urls import reverse_lazy
-from .models import Patient
-from appointments.mixins import DataMixin
 from django.contrib.auth.forms import UserCreationForm
-from django.views import generic
+from django.core.exceptions import PermissionDenied
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from appointments.mixins import DataMixin
+from .models import Patient, Profile
 
 
-class PatientListView(DataMixin, ListView):
+class PatientListView(LoginRequiredMixin, UserPassesTestMixin, DataMixin, ListView):
     model = Patient
     template_name = 'patients/patient_list.html'
     context_object_name = 'patients'
-    paginate_by = 10  # Встроенная пагинация CBV
+    paginate_by = 10  
     title = 'Список пациентов'
 
     def get_queryset(self):
@@ -29,7 +30,11 @@ class PatientListView(DataMixin, ListView):
         context['total_count'] = self.get_queryset().count()
         return context
 
-class PatientDetailView(DataMixin, DetailView):
+    def test_func(self):
+        return self.request.user.is_staff
+
+
+class PatientDetailView(LoginRequiredMixin, UserPassesTestMixin, DataMixin, DetailView):
     model = Patient
     template_name = 'patients/patient_detail.html'
     context_object_name = 'patient'
@@ -41,7 +46,33 @@ class PatientDetailView(DataMixin, DetailView):
         context['appointments'] = self.object.appointments.select_related('specialist').order_by('-appointment_date')
         return context
 
-class RegisterView(generic.CreateView):
+    def test_func(self):
+        return self.request.user.is_staff
+
+
+class RegisterView(CreateView):
     form_class = UserCreationForm
     success_url = reverse_lazy('login')
     template_name = 'registration/register.html'
+
+
+class ProfileDetailView(LoginRequiredMixin, DetailView):
+    model = Profile
+    template_name = 'patients/profile_detail.html'
+    context_object_name = 'profile'
+
+    def get_object(self, queryset=None):
+        return self.request.user.profile
+
+
+class ProfileUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = Profile
+    fields = ['avatar', 'phone', 'bio']
+    template_name = 'patients/profile_form.html'
+    success_url = reverse_lazy('patients:profile')
+
+    def get_object(self, queryset=None):
+        return self.request.user.profile
+
+    def test_func(self):
+        return self.get_object().user == self.request.user
